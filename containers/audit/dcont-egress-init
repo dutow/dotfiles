@@ -2,12 +2,16 @@
 # dcont-egress-init — install nft default-drop egress rules.
 # Runs as root via NOPASSWD sudoers from the entrypoint.
 #
-# Env vars (passed by dcont via container env):
-#   DCONT_AUDIT_MODE   strict|soft|off — only 'strict' installs rules
-#   DCONT_PROXY_HOST   gateway IP / hostname agent uses to reach proxy
-#   DCONT_PROXY_PORT   proxy port
+# Args (sudo drops the env, so the entrypoint passes them explicitly):
+#   $1  mode        strict|soft|off — only 'strict' installs rules
+#   $2  proxy host  gateway IP / hostname agent uses to reach proxy
+#   $3  proxy port
 set -e
 set -o pipefail
+
+DCONT_AUDIT_MODE="${1:-off}"
+DCONT_PROXY_HOST="${2:-}"
+DCONT_PROXY_PORT="${3:-}"
 
 case "${DCONT_AUDIT_MODE:-off}" in
     strict) ;;

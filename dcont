@@ -9,10 +9,10 @@ detect_runtime() {
         echo "$override"
         return
     fi
-    if command -v podman &>/dev/null; then
-        echo "podman"
-    elif command -v docker &>/dev/null; then
+    if command -v docker &>/dev/null; then
         echo "docker"
+    elif command -v podman &>/dev/null; then
+        echo "podman"
     else
         echo "ERROR: Neither podman nor docker found" >&2
         exit 1
@@ -265,10 +265,14 @@ cmd_run() {
     case "${DCONT_GPU:-}" in
         1|true|yes|on) gpu=true ;;
     esac
-    local audit_mode="${DCONT_AUDIT:-strict}"
+    local audit_mode="${DCONT_AUDIT:-off}"
     local unconfined_paths=false
     case "${DCONT_SYSTEMPATHS_UNCONFINED:-}" in
         1|true|yes|on) unconfined_paths=true ;;
+    esac
+    local nested=false
+    case "${DCONT_NESTED:-}" in
+        1|true|yes|on) nested=true ;;
     esac
     local extra_cmd=()
 
@@ -281,6 +285,15 @@ cmd_run() {
         while IFS= read -r line; do
             [ -n "$line" ] && mounts+=("$line")
         done <<< "$DCONT_MOUNT"
+    fi
+    # Machine-wide networks, joined by every container on this host
+    local net_file="$HOME/.config/dcont/networks"
+    if [ -f "$net_file" ]; then
+        while IFS= read -r line; do
+            line="${line%%#*}"
+            line="${line//[[:space:]]/}"
+            [ -n "$line" ] && networks+=("$line")
+        done < "$net_file"
     fi
     if [ -n "${DCONT_NETWORK:-}" ]; then
         while IFS= read -r line; do
@@ -298,6 +311,7 @@ cmd_run() {
             --runtime) runtime="$2"; shift 2 ;;
             --gpu)     gpu=true; shift ;;
             --systempaths-unconfined) unconfined_paths=true; shift ;;
+            --nested)  nested=true; shift ;;
             --audit=*) audit_mode="${1#--audit=}"; shift ;;
             --audit)   audit_mode="$2"; shift 2 ;;
             --) shift; extra_cmd=("$@"); break ;;
@@ -329,6 +343,15 @@ cmd_run() {
     local rt
     rt=$(detect_runtime "$runtime")
     local image_name="${IMAGE_PREFIX}-${tag}"
+
+    if [ "$nested" = true ]; then
+        if [ "$rt" != "docker" ]; then
+            echo "ERROR: --nested needs docker as the outer runtime (got $rt)" >&2
+            exit 1
+        fi
+        # Inner podman mounts its own /proc
+        unconfined_paths=true
+    fi
 
     local aicont_dir="${DOTFILES_AICONT_DIR:-$HOME/.aicont}"
     local ctx_dir="$aicont_dir/$context"
@@ -380,6 +403,29 @@ cmd_run() {
 
     run_args+=(-v "$ctx_dir:/home/$host_user/.aicontext")
 
+    # Tool caches (conan, ccache, npm, ...): per image tag, not per context
+    local cache_dir="${DCONT_CACHE_DIR:-$HOME/.cache/dcont}/$tag"
+    mkdir -p "$cache_dir"
+    run_args+=(-v "$cache_dir:/home/$host_user/.dcont-cache")
+
+    if [ "$nested" = true ]; then
+        run_args+=(--device /dev/net/tun -e DCONT_NESTED=1)
+        # Image store persists in the tag cache, but podman's container db
+        # can't be shared by live sessions (each one sees the others as
+        # stale after a reboot and resets them). First session takes the
+        # lock; later ones get a throwaway volume, removed by --rm.
+        # Must be a real fs either way: overlay-on-overlay fails.
+        local store_dest="/home/$host_user/.local/share/containers" store_lock
+        mkdir -p "$cache_dir/containers"
+        exec {store_lock}>"$cache_dir/containers.lock"
+        if flock -n "$store_lock"; then
+            run_args+=(-v "$cache_dir/containers:$store_dest")
+        else
+            echo "==> Nested image store busy (another --nested session), using a throwaway one"
+            run_args+=(-v "$store_dest")
+        fi
+    fi
+
     local audit_log_dir=""
     local audit_port=""
     local audit_pid=""
@@ -422,7 +468,10 @@ cmd_run() {
         echo "==> Audit mode: $audit_mode (port $audit_port, log $audit_log_dir)"
     fi
 
+    local -A seen_nets=()
     for network in "${networks[@]}"; do
+        [ -n "${seen_nets[$network]:-}" ] && continue
+        seen_nets[$network]=1
         run_args+=(--network "$network")
     done
 
@@ -531,6 +580,62 @@ cmd_clean() {
     fi
 }
 
+cmd_cache() {
+    local action="${1:-ls}"
+    [ $# -gt 0 ] && shift
+    local tag=""
+    local runtime=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --tag) tag="$2"; shift 2 ;;
+            --runtime) runtime="$2"; shift 2 ;;
+            *) echo "Unknown cache option: $1" >&2; exit 1 ;;
+        esac
+    done
+
+    local root="${DCONT_CACHE_DIR:-$HOME/.cache/dcont}"
+    case "$action" in
+        ls)
+            local dir="$root"
+            [ -n "$tag" ] && dir="$root/$tag"
+            if [ -z "$(ls -A "$dir" 2>/dev/null)" ]; then
+                echo "No caches in $dir"
+                return
+            fi
+            # Nested podman layers are unreadable to us, sizes undercount them
+            du -sh "$dir"/* 2>/dev/null || true
+            ;;
+        clear)
+            local target="$root"
+            [ -n "$tag" ] && target="$root/$tag"
+            if [ ! -d "$target" ]; then
+                echo "Nothing to clear at $target"
+                return
+            fi
+            read -r -p "Remove $target ($(du -sh "$target" 2>/dev/null | cut -f1))? [y/N] " confirm
+            if [[ "$confirm" =~ ^[Yy]$ ]]; then
+                if ! rm -rf "$target" 2>/dev/null; then
+                    # Nested podman layers are owned by subordinate uids,
+                    # only root can remove them
+                    local rt image
+                    rt=$(detect_runtime "$runtime")
+                    image=$("$rt" images --format "{{.Repository}}:{{.Tag}}" | grep "^${IMAGE_PREFIX}-" | head -n 1)
+                    if [ -z "$image" ]; then
+                        echo "ERROR: cannot remove $target and no ${IMAGE_PREFIX} image to do it as root" >&2
+                        exit 1
+                    fi
+                    "$rt" run --rm --user 0:0 --security-opt label=disable --entrypoint /bin/rm \
+                        -v "$(dirname "$target"):/c" "$image" -rf "/c/$(basename "$target")"
+                fi
+                echo "Done."
+            else
+                echo "Cancelled."
+            fi
+            ;;
+        *) echo "Unknown cache action: $action (ls|clear)" >&2; exit 1 ;;
+    esac
+}
+
 usage() {
     cat <<EOF
 Usage: $0 <command> [options]
@@ -540,6 +645,7 @@ Commands:
   run     Run a container from a built image
   list    List dotfiles container images
   clean   Remove dotfiles container images
+  cache   ls|clear [--tag T]  Show or wipe tool caches
 
 Build options:
   --distro <key>           Base distro (default: $DEFAULT_DISTRO)
@@ -562,7 +668,10 @@ Run options:
   --gpu                    Enable GPU passthrough (AMD/Radeon DRI + KFD)
   --systempaths-unconfined Drop the masked/read-only /proc paths (docker only),
                            needed for the openai codex sandbox to work inside
-  --audit <mode>           strict|soft|off (default: strict, env: DCONT_AUDIT)
+  --nested                 Rootless podman inside (docker/compose CLIs talk to
+                           it). Docker host only; implies
+                           --systempaths-unconfined
+  --audit <mode>           strict|soft|off (default: off, env: DCONT_AUDIT)
   --runtime <podman|docker> Override runtime detection
 
 Run env vars (project pinning, e.g. via .env autoloaded by zsh):
@@ -573,10 +682,17 @@ Run env vars (project pinning, e.g. via .env autoloaded by zsh):
   DCONT_GPU       enable --gpu when set to 1/true/yes/on
   DCONT_SYSTEMPATHS_UNCONFINED
                   enable --systempaths-unconfined when set to 1/true/yes/on
-  DCONT_AUDIT     audit mode override (default: strict)
+  DCONT_NESTED    enable --nested when set to 1/true/yes/on
+  DCONT_AUDIT     audit mode override (default: off)
   DCONT_MOUNT     mount(s); single string, or newline-separated for multiple.
                   Additive with --mount on the command line.
   DCONT_NETWORK   network(s); same format/semantics as DCONT_MOUNT.
+  DCONT_CACHE_DIR tool cache root (default: ~/.cache/dcont), one dir per
+                  tag, mounted at ~/.dcont-cache
+
+Machine-wide config:
+  ~/.config/dcont/networks   networks every container joins, one per line
+  ~/.config/dcont/blocklist.txt  audit proxy blocklist (hosts format)
 
 Examples:
   $0 build
@@ -604,6 +720,7 @@ case "$command" in
     run)   cmd_run "$@" ;;
     list)  cmd_list "$@" ;;
     clean) cmd_clean "$@" ;;
+    cache) cmd_cache "$@" ;;
     -h|--help|help) usage ;;
     *) echo "Unknown command: $command" >&2; usage; exit 1 ;;
 esac

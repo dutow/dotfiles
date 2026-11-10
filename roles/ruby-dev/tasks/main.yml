@@ -8,6 +8,16 @@
     state: present
   become: true
 
+# TW postgres client wrappers source this and complain when it is missing
+- name: Ensure /etc/sysconfig/postgresql exists (Tumbleweed)
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/sysconfig/postgresql
+    force: false
+    mode: "0644"
+  become: true
+  when: dotfiles_distro == 'tumbleweed'
+
 - name: Install Ruby via mise
   ansible.builtin.command: "{{ dotfiles_home }}/.local/bin/mise use --global ruby@latest"
   environment:

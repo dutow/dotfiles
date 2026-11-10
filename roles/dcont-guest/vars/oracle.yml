@@ -9,3 +9,6 @@ dcont_guest_packages:
   - vulkan-tools
 dcont_guest_ca_dir: /etc/pki/ca-trust/source/anchors
 dcont_guest_ca_update_cmd: /usr/bin/update-ca-trust
+dcont_guest_ca_bundle: /etc/pki/tls/certs/ca-bundle.crt
+# rootless podman for dcont --nested (OL8 has no passt, uses slirp4netns)
+dcont_guest_nested_packages: "{{ ['podman', 'podman-docker', 'shadow-utils', 'slirp4netns'] + (['passt'] if ansible_facts.distribution_major_version | int >= 9 else []) }}"

@@ -9,8 +9,8 @@ _dcont_distros=(
 )
 
 _dcont_runtimes=(
-  'podman:Podman container runtime'
   'docker:Docker container runtime'
+  'podman:Podman container runtime'
 )
 
 _dcont_build() {
@@ -28,6 +28,8 @@ _dcont_run() {
     '--context[AI config context name]:context:' \
     '--shell[Override shell]:shell:' \
     '--systempaths-unconfined[Drop masked/read-only /proc paths (docker)]' \
+    '--nested[Rootless podman inside (docker host only)]' \
+    '--audit[Egress audit mode]:mode:(strict soft off)' \
     '--runtime[Container runtime]:runtime:(('$_dcont_runtimes'))'
 }
 
@@ -41,12 +43,19 @@ _dcont_clean() {
     '--runtime[Container runtime]:runtime:(('$_dcont_runtimes'))'
 }
 
+_dcont_cache() {
+  _arguments \
+    '1:action:(ls clear)' \
+    '--tag[Image tag]:tag:'
+}
+
 _dcont() {
   local -a commands=(
     'build:Build a container image'
     'run:Run a container from a built image'
     'list:List dotfiles container images'
     'clean:Remove dotfiles container images'
+    'cache:Show or wipe tool caches'
     'help:Show usage information'
   )
 
@@ -64,6 +73,7 @@ _dcont() {
         run)   _dcont_run ;;
         list)  _dcont_list ;;
         clean) _dcont_clean ;;
+        cache) _dcont_cache ;;
       esac
       ;;
   esac

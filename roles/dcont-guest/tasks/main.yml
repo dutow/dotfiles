@@ -77,8 +77,62 @@
         group: root
         mode: "0644"
       become: true
+    # python (certifi) and others ship their own bundle; this gives them a
+    # distro-independent path to the system one, which now has the CA.
+    - name: Link system CA bundle at distro-independent path
+      ansible.builtin.file:
+        src: "{{ dcont_guest_ca_bundle }}"
+        dest: /usr/local/share/dcont-ca-bundle.pem
+        state: link
+        force: true
+      become: true
 
 - name: Warn when CA not staged
   ansible.builtin.debug:
     msg: "WARNING: mitmproxy CA not staged at {{ dotfiles_dir }}/.mitmproxy-ca-cert.pem; image will not work in --audit=strict|soft mode. Re-build after installing dcont-host."
   when: not ca_staged.stat.exists
+
+# Rootless podman for dcont --nested. Unused unless the container is
+# started with the extra devices/options --nested adds.
+- name: Install nested podman packages
+  ansible.builtin.package:
+    name: "{{ dcont_guest_nested_packages }}"
+    state: present
+  become: true
+
+- name: Silence podman-docker emulation notice
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/containers/nodocker
+    force: false
+    mode: "0644"
+  become: true
+
+# Inner container uids land on the host as these ids (rootful docker, no
+# userns). Keep clear of the usual 100000 range used by host rootless podman.
+- name: Set subordinate id ranges for nested podman
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^{{ ansible_facts.user_id }}:"
+    line: "{{ ansible_facts.user_id }}:524288:65536"
+    create: true
+    mode: "0644"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+  become: true
+
+- name: Create podman storage and config dirs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ dotfiles_home }}/.local/share/containers"
+    - "{{ dotfiles_home }}/.config/containers"
+
+- name: Install nested podman containers.conf
+  ansible.builtin.copy:
+    src: containers.conf
+    dest: "{{ dotfiles_home }}/.config/containers/containers.conf"
+    mode: "0644"

@@ -173,7 +173,7 @@ The `links` role runs Dotbot with two config files:
 
 ## Container images
 
-The `dcont` command builds container images provisioned with dotfiles — useful for AI agent environments or reproducible dev setups. It supports podman (preferred) and docker. It is symlinked to `~/.local/bin/dcont` so it's available from anywhere.
+The `dcont` command builds container images provisioned with dotfiles — useful for AI agent environments or reproducible dev setups. It supports docker (preferred) and podman. It is symlinked to `~/.local/bin/dcont` so it's available from anywhere.
 
 ### Supported distros
 
@@ -217,6 +217,24 @@ Nested sandboxes (the openai codex sandbox) need a writable `/proc`, which
 docker masks by default. Pass `--systempaths-unconfined` to drop the masked and
 read-only path defaults. Docker only; podman handles these paths differently.
 
+#### Containers inside dcont
+
+`--nested` runs rootless podman inside the container, with `docker` /
+`docker compose` wired to it (`podman-docker` shim, `DOCKER_HOST` pointing at a
+podman API socket, so testcontainers and similar work too). Docker host only.
+It adds `--systempaths-unconfined` and `/dev/net/tun`; the agent stays an
+unprivileged uid on the host, nothing like mounting the host docker socket.
+
+- The image store lives in the tag cache (`<cache>/containers`), so pulls and
+  builds survive restarts. Only one session can own it; a second concurrent
+  `--nested` session gets a throwaway store, dropped on exit.
+- Inner container files land on the host owned by uids 524288+; `dcont cache
+  clear` removes them through a root container.
+- No cgroup limits (`--memory` etc.) for inner containers.
+- With `--audit=strict|soft` inner traffic is filtered/proxied like the rest,
+  but inner images don't trust the mitmproxy CA, so HTTPS inside them (e.g.
+  `RUN zypper in ...` in a build) fails. Use `--audit=off` for that.
+
 Zsh tab completion is provided for all subcommands and their flags.
 
 #### Project pinning via env vars
@@ -231,6 +249,8 @@ Zsh tab completion is provided for all subcommands and their flags.
 | `DCONT_RUNTIME` | `--runtime`     |                                                                       |
 | `DCONT_GPU`     | `--gpu`         | Truthy: `1`, `true`, `yes`, `on`                                      |
 | `DCONT_SYSTEMPATHS_UNCONFINED` | `--systempaths-unconfined` | Truthy: `1`, `true`, `yes`, `on`           |
+| `DCONT_NESTED`  | `--nested`      | Truthy: `1`, `true`, `yes`, `on`                                      |
+| `DCONT_AUDIT`   | `--audit`       | `strict`, `soft` or `off` (default)                                   |
 | `DCONT_MOUNT`   | `--mount`       | Single string, or newline-separated for multiple. Additive with CLI.  |
 | `DCONT_NETWORK` | `--network`     | Same format and semantics as `DCONT_MOUNT`.                           |
 
@@ -245,6 +265,8 @@ export DCONT_MOUNT DCONT_CONTEXT=my-project DCONT_NETWORK=myproject_default
 ```
 
 A single mount is just `export DCONT_MOUNT=$PWD`.
+
+Networks listed in `~/.config/dcont/networks` (one per line, `#` comments) are joined by every `dcont run` on that machine, on top of `DCONT_NETWORK` and `--network`. Duplicates are dropped.
 
 AI tool configs (Claude, Codex, opencode) are persisted per-context under `$DOTFILES_AICONT_DIR` (defaults to `~/.aicont`). Each context directory is mounted in full at `~/.aicontext` inside the container; `~/.claude` and `~/.codex` are symlinks into that mount, and opencode's XDG paths (`~/.config/opencode`, `~/.local/share/opencode`) point at `~/.aicontext/opencode/{config,share}`, so other LLM-related shared state (e.g. plugin repos) can live alongside them.
 
@@ -270,9 +292,14 @@ The entrypoint exports these before running `init.sh`, so installers land in
 | Variable             | Value                                    |
 | -------------------- | ---------------------------------------- |
 | `AICONT_PERSIST`     | `~/.aicontext/persist`                   |
-| `PATH`               | prepended with `$AICONT_PERSIST/{bin,npm/bin,python/bin}` |
+| `PATH`               | prepended with `$AICONT_PERSIST/{bin,npm/bin}` |
 | `NPM_CONFIG_PREFIX`  | `$AICONT_PERSIST/npm`                    |
-| `PYTHONUSERBASE`     | `$AICONT_PERSIST/python`                 |
+| `UV_TOOL_DIR`        | `$AICONT_PERSIST/uv-tools`               |
+| `UV_TOOL_BIN_DIR`    | `$AICONT_PERSIST/bin`                    |
+
+Install python CLIs with `uv tool install`, not `pip install --user`: a user
+site is tied to one interpreter and breaks when the image's python changes.
+The entrypoint reinstalls uv tools whose interpreter disappeared.
 
 Output is teed to `~/.aicontext/init.log`. A failing `init.sh` doesn't abort
 container start — the error is logged and you drop into the shell. Wipe and
@@ -288,6 +315,15 @@ command -v cavemem >/dev/null || { npm install -g cavemem && cavemem install; }
 command -v caveman >/dev/null || \
     curl -fsSL https://raw.githubusercontent.com/JuliusBrussee/caveman/main/install.sh | bash
 ```
+
+#### Tool caches
+
+Download/build caches live outside the context, per image tag, in
+`$DCONT_CACHE_DIR/<tag>` (default `~/.cache/dcont/<tag>`), mounted at
+`~/.dcont-cache`. The entrypoint points `CONAN_HOME`, `CCACHE_DIR`,
+`npm_config_cache`, `PIP_CACHE_DIR`, `UV_CACHE_DIR`,
+`PLAYWRIGHT_BROWSERS_PATH` and `~/.cargo/{registry,git}` there. Everything in
+it is safe to delete: `dcont cache ls` / `dcont cache clear [--tag T]`.
 
 #### Android SDK/NDK in containers
 
@@ -339,10 +375,9 @@ task container:clean
 
 ## Container egress audit
 
-Every `dcont run` defaults to **strict audit mode**: agent HTTPS traffic is
-routed through a per-invocation `mitmproxy` on the host, and an in-container
-`nft` firewall blocks everything except the proxy port and joined container
-networks.
+Off by default. With `--audit=strict`, agent HTTPS traffic is routed through
+a per-invocation `mitmproxy` on the host, and an in-container `nft` firewall
+blocks everything except the proxy port, joined container networks and ssh.
 
 Logs are written to `~/.aicont-logs/<context>/<run-timestamp>/`:
 - `flows.mitm` — full request/response (binary, replay with `mitmweb -r`)
@@ -351,12 +386,16 @@ Logs are written to `~/.aicont-logs/<context>/<run-timestamp>/`:
 - `blocked.jsonl` — domains blocked by the malicious-URL list
 
 Modes (`--audit=` flag or `DCONT_AUDIT=` env var):
-- `strict` (default) — proxy + firewall
+- `strict` — proxy + firewall
 - `soft` — proxy only, no firewall (tools that ignore HTTPS_PROXY bypass)
-- `off` — no audit, no firewall (legacy behavior)
+- `off` (default) — no audit, no firewall
 
 Compose-network peer traffic (any port, any protocol) bypasses the proxy
 when joined via `--network`.
+
+Python, curl and other tools with their own CA bundle get `SSL_CERT_FILE`,
+`REQUESTS_CA_BUNDLE` and `CURL_CA_BUNDLE` pointing at the system bundle (which
+includes the mitmproxy CA); node gets `NODE_EXTRA_CA_CERTS`.
 
 JVM tools (`sdkmanager`, `gradle`, `mvn`, `kotlinc`, …) ignore
 `HTTPS_PROXY`, so the entrypoint also exports `JAVA_TOOL_OPTIONS` with

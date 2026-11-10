@@ -9,3 +9,6 @@ dcont_guest_packages:
   - vulkan-tools
 dcont_guest_ca_dir: /usr/local/share/ca-certificates
 dcont_guest_ca_update_cmd: /usr/sbin/update-ca-certificates
+dcont_guest_ca_bundle: /etc/ssl/certs/ca-certificates.crt
+# rootless podman for dcont --nested (22.04 has no passt, uses slirp4netns)
+dcont_guest_nested_packages: "{{ ['podman', 'podman-docker', 'uidmap', 'slirp4netns', 'docker-compose-v2'] + (['passt'] if ansible_facts.distribution_major_version | int >= 24 else []) }}"

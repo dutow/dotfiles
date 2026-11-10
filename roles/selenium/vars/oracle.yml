@@ -1,2 +1,3 @@
 selenium_packages:
   - firefox
+  - dejavu-sans-fonts

@@ -11,12 +11,12 @@ if [ ! -e /run/.containerenv ] && [ ! -e /.dockerenv ]; then
 fi
 
 case "${DCONT_AUDIT_MODE:-off}" in
-    strict) sudo /usr/local/sbin/dcont-egress-init ;;
+    strict) sudo /usr/local/sbin/dcont-egress-init "$DCONT_AUDIT_MODE" "${DCONT_PROXY_HOST:-}" "${DCONT_PROXY_PORT:-}" ;;
 esac
 
 export AICONT_PERSIST="$HOME/.aicontext/persist"
-mkdir -p "$AICONT_PERSIST/bin" "$AICONT_PERSIST/npm" "$AICONT_PERSIST/python"
-export PATH="$AICONT_PERSIST/bin:$AICONT_PERSIST/npm/bin:$AICONT_PERSIST/python/bin:$PATH"
+mkdir -p "$AICONT_PERSIST/bin" "$AICONT_PERSIST/npm" "$AICONT_PERSIST/uv-tools"
+export PATH="$AICONT_PERSIST/bin:$AICONT_PERSIST/npm/bin:$PATH"
 
 # Persist ssh keys/config per context. ssh refuses keys with loose perms,
 # so lock the dir to 700. Point ~/.ssh at it (replace any image-baked dir).
@@ -27,7 +27,33 @@ if [ ! -L "$HOME/.ssh" ]; then
     ln -sfn "$AICONT_PERSIST/ssh" "$HOME/.ssh"
 fi
 export NPM_CONFIG_PREFIX="$AICONT_PERSIST/npm"
-export PYTHONUSERBASE="$AICONT_PERSIST/python"
+
+# Python CLIs go to per-tool uv venvs, not the user site: a user site is
+# tied to one interpreter version and breaks on the next image rebuild.
+export UV_TOOL_DIR="$AICONT_PERSIST/uv-tools"
+export UV_TOOL_BIN_DIR="$AICONT_PERSIST/bin"
+
+# Tool caches, shared by every context running the same image tag.
+# Mounted by dcont run; safe to wipe with `dcont cache clear`.
+if [ -d "$HOME/.dcont-cache" ]; then
+    cache="$HOME/.dcont-cache"
+    export CONAN_HOME="$cache/conan2"
+    export CCACHE_DIR="$cache/ccache"
+    export npm_config_cache="$cache/npm"
+    export PIP_CACHE_DIR="$cache/pip"
+    export UV_CACHE_DIR="$cache/uv"
+    export PLAYWRIGHT_BROWSERS_PATH="$cache/ms-playwright"
+    mkdir -p "$CONAN_HOME" "$CCACHE_DIR" "$npm_config_cache" "$PIP_CACHE_DIR" \
+        "$UV_CACHE_DIR" "$PLAYWRIGHT_BROWSERS_PATH" "$cache/cargo/registry" "$cache/cargo/git"
+    if [ -d "$HOME/.cargo" ]; then
+        for d in registry git; do
+            if [ ! -L "$HOME/.cargo/$d" ]; then
+                rm -rf "$HOME/.cargo/$d"
+                ln -sfn "$cache/cargo/$d" "$HOME/.cargo/$d"
+            fi
+        done
+    fi
+fi
 
 # JVM tools (sdkmanager, gradle, maven, kotlinc, …) ignore HTTPS_PROXY
 # and only honor -Dhttps.proxyHost/Port via JAVA_TOOL_OPTIONS. Mirror the
@@ -43,6 +69,48 @@ fi
 # trips on the mitmproxy cert. Point it at the staged CA file.
 if [ -f /usr/local/share/dcont-mitmproxy-ca.crt ]; then
     export NODE_EXTRA_CA_CERTS=/usr/local/share/dcont-mitmproxy-ca.crt
+fi
+# Same for python (requests/certifi) and friends: point them at the system
+# bundle, which has the mitmproxy CA merged in at image build.
+if [ -f /usr/local/share/dcont-ca-bundle.pem ]; then
+    export REQUESTS_CA_BUNDLE=/usr/local/share/dcont-ca-bundle.pem
+    export SSL_CERT_FILE=/usr/local/share/dcont-ca-bundle.pem
+    export CURL_CA_BUNDLE=/usr/local/share/dcont-ca-bundle.pem
+fi
+
+# Persisted uv tools point at the interpreter of the image they were
+# installed with. Rebuild a venv once that interpreter is gone; uv itself
+# treats such a tool as not installed, so replay its receipt.
+for venv in "$UV_TOOL_DIR"/*/; do
+    [ -f "$venv/uv-receipt.toml" ] && [ ! -e "$venv/bin/python" ] || continue
+    echo "[dcont] python changed, reinstalling uv tool $(basename "$venv")" >&2
+    "$HOME/.local/bin/mise" exec uv python -- sh -c '
+        python3 - "$1" <<"EOF" | xargs -d "\n" uv tool install --reinstall --python python3 >&2
+import sys, tomllib
+reqs = tomllib.load(open(sys.argv[1], "rb"))["tool"]["requirements"]
+def pep508(r):
+    s = r["name"] + ("[" + ",".join(r["extras"]) + "]" if r.get("extras") else "")
+    if "url" in r or "git" in r:
+        return s + " @ " + (r.get("url") or "git+" + r["git"])
+    return s + r.get("specifier", "")
+print(pep508(reqs[0]))
+for r in reqs[1:]:
+    print("--with"); print(pep508(r))
+EOF' sh "$venv/uv-receipt.toml" || true
+done
+
+# dcont --nested: rootless podman, plus a docker API socket for compose,
+# testcontainers and other docker clients.
+if [ "${DCONT_NESTED:-}" = 1 ] && command -v podman >/dev/null; then
+    # image_copy_tmp_dir="storage" in containers.conf; podman won't create it
+    mkdir -p "$HOME/.local/share/containers/storage/tmp"
+    # Sets up the rootless userns now, so its "/ is not a shared mount"
+    # warning does not land on the first user command
+    podman info >/dev/null 2>&1 || true
+    sock_dir="/tmp/dcont-podman-$(id -u)"
+    mkdir -p -m 700 "$sock_dir"
+    nohup podman system service --time=0 "unix://$sock_dir/podman.sock" >/dev/null 2>&1 &
+    export DOCKER_HOST="unix://$sock_dir/podman.sock"
 fi
 
 if [ -x "$HOME/.aicontext/init.sh" ]; then
