@@ -81,7 +81,7 @@ Roles are applied in order from `site.yml`. The `detect` role always runs first.
 | `shell`         | shell          | —                                | zsh + starship prompt                             |
 | `neovim`        | neovim         | —                                | Neovim + tree-sitter CLI (PPA on Ubuntu, upstream tarball on Oracle) |
 | `git-tools`     | git-tools      | —                                | git, tig, delta, gh                               |
-| `console-tools` | console-tools  | —                                | mc, ripgrep, fd, tmux, glances, go-task            |
+| `console-tools` | console-tools  | —                                | mc, ripgrep, fd, tmux, glances, go-task, wezterm mux server (nightly) |
 | `cpp-dev`       | cpp-dev        | `'cpp-dev' in dotfiles_sets`     | C/C++ toolchain                                   |
 | `rust-dev`      | rust-dev       | `'rust-dev' in dotfiles_sets`    | Rust toolchain + rust-analyzer + cargo tools via mise |
 | `mise`          | mise           | any language dev set active       | mise universal version manager                    |
@@ -93,7 +93,7 @@ Roles are applied in order from `site.yml`. The `detect` role always runs first.
 | `ai-tools`      | ai-tools       | `'ai-tools' in dotfiles_sets`    | AI development tools (Claude Code, Codex, opencode) |
 | `kubernetes`    | kubernetes     | `'kubernetes' in dotfiles_sets`  | Docker, minikube, kubectl, helm, k3d                 |
 | `development-tools` | development-tools | `'development-tools' in dotfiles_sets` | Generic dev binaries — cosmian-kms server + `ckms` CLI |
-| `desktop`       | desktop        | env is `desktop` or `wsl`        | Ghostty, Mesa, Wayland libs, NVIDIA/AMD drivers (opt.) |
+| `desktop`       | desktop        | env is `desktop` or `wsl`        | Ghostty, WezTerm, Mesa, Wayland libs, NVIDIA/AMD drivers (opt.) |
 | `hyprland`      | hyprland       | env is `desktop`                 | Hyprland WM + uwsm, greetd, waybar, wofi, etc.    |
 | `desktop-apps`  | desktop-apps   | env is `desktop`                 | Desktop apps (zypper + Flatpak)                    |
 | `vagrant`       | vagrant        | env is `desktop`                 | Vagrant + libvirt/KVM provider, virt-manager       |
@@ -157,6 +157,7 @@ The `links` role runs Dotbot with two config files:
 | Link                | Target             |
 |---------------------|--------------------|
 | `~/.config/ghostty` | `ghostty/`         |
+| `~/.config/wezterm` | `wezterm/`         |
 | `~/.Xresources`     | `Xresources`       |
 | `~/.fonts`          | `fonts/`           |
 
@@ -167,6 +168,9 @@ The `links` role runs Dotbot with two config files:
 - **Neovim** — Packer plugins, Treesitter, LSP (clangd), Telescope, nvim-tree, gitsigns, Solarized theme
 - **Git** — delta pager, zdiff3 merge style
 - **Ghostty** — Fira Code Nerd Font, Solarized Dark theme
+- **WezTerm** - same font/colors as Ghostty (palette copied into `wezterm.lua`). Nightly builds everywhere
+  (copr on Tumbleweed/Oracle, fury apt on Ubuntu) so the mux protocol matches between client and
+  `wezterm-mux-server`, which every install gets. `wezterm connect SSHMUX:<host>` uses `~/.ssh/config` hosts.
 - **Hyprland** — shared base config + per-host overrides, greetd with gtkgreet (launched via Hyprland compositor)
 - **Midnight Commander** — Solarized theme
 - **Fonts** — Fira Code Nerd Font (multiple weights)

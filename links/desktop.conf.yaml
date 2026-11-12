@@ -6,6 +6,7 @@
 
 - link:
     ~/.config/ghostty: ghostty
+    ~/.config/wezterm: wezterm
     ~/.Xresources: Xresources
     ~/.fonts: fonts
     ~/.config/containers/storage.conf: containers/storage.conf

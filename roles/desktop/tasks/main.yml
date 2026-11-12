@@ -63,3 +63,10 @@
       ansible.builtin.apt:
         deb: /tmp/ghostty.deb
       become: true
+
+- name: Install wezterm GUI (copr repo added in console-tools)
+  ansible.builtin.package:
+    name: wezterm-gui
+    state: present
+  become: true
+  when: dotfiles_distro in ['tumbleweed', 'oracle']
