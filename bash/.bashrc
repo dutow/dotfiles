@@ -62,6 +62,8 @@ if [[ -t 0 && -t 1 && $TERM != dumb && -r $_blesh ]]; then
   ble-face auto_complete=fg=242
   ble-face region_insert=fg=74
   ble-face menu_filter_input=fg=214,bold
+  # modifyOtherKeys sends shift+space separately, unbound by default
+  ble-bind -f S-SP magic-space
 fi
 unset _blesh
 
@@ -121,10 +123,21 @@ _dotenv_load() {
   set -a
   . "$f"
   set +a
+  return 0
 }
-cd()    { builtin cd "$@" && _dotenv_load; }
-pushd() { builtin pushd "$@" && _dotenv_load; }
-popd()  { builtin popd "$@" && _dotenv_load; }
+# zsh-like chpwd hooks; mise defines the same cd/pushd/popd wrappers
+_chpwd() {
+  builtin "$@" || return
+  local h
+  for h in ${chpwd_functions[@]+"${chpwd_functions[@]}"}; do
+    "$h" || break
+  done
+  return 0
+}
+cd()    { _chpwd cd "$@"; }
+pushd() { _chpwd pushd "$@"; }
+popd()  { _chpwd popd "$@"; }
+chpwd_functions+=(_dotenv_load)
 _dotenv_load
 
 # git-subrepo
