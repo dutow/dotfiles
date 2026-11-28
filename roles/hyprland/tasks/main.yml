@@ -24,24 +24,34 @@
       vt = 1
 
       [default_session]
-      command = "Hyprland --config /etc/greetd/hyprland.conf"
+      command = "Hyprland --config /etc/greetd/hyprland.lua"
       user = "greeter"
   become: true
 
 - name: Deploy greetd Hyprland config
   ansible.builtin.copy:
-    dest: /etc/greetd/hyprland.conf
+    dest: /etc/greetd/hyprland.lua
     mode: '0644'
     content: |
-      # Minimal Hyprland config for greetd greeter
-      monitor = , preferred, auto, 1
+      -- Minimal Hyprland config for greetd greeter
+      hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
-      misc {
-          force_default_wallpaper = 0
-          disable_hyprland_logo = true
-      }
+      hl.config({
+          misc = {
+              force_default_wallpaper = 0,
+              disable_hyprland_logo = true,
+          },
+      })
 
-      exec-once = gtkgreet -l; hyprctl dispatch exit
+      hl.on("hyprland.start", function()
+          hl.exec_cmd("gtkgreet -l; hyprctl dispatch 'hl.dsp.exit()'")
+      end)
+  become: true
+
+- name: Remove legacy greetd Hyprland config
+  ansible.builtin.file:
+    path: /etc/greetd/hyprland.conf
+    state: absent
   become: true
 
 - name: Deploy greetd environments
@@ -75,20 +85,28 @@
 
 - name: Symlink Hyprland base config
   ansible.builtin.file:
-    src: "{{ dotfiles_dir }}/hypr/hyprland.conf"
-    dest: "{{ dotfiles_home }}/.config/hypr/hyprland.conf"
+    src: "{{ dotfiles_dir }}/hypr/hyprland.lua"
+    dest: "{{ dotfiles_home }}/.config/hypr/hyprland.lua"
     state: link
     force: true
 
 - name: Check if host-specific Hyprland config exists
   ansible.builtin.stat:
-    path: "{{ dotfiles_dir }}/hypr/hosts/{{ inventory_hostname }}.conf"
+    path: "{{ dotfiles_dir }}/hypr/hosts/{{ inventory_hostname }}.lua"
   register: hypr_host_config
 
 - name: Symlink host-specific Hyprland config
   ansible.builtin.file:
-    src: "{{ dotfiles_dir }}/hypr/hosts/{{ inventory_hostname }}.conf"
-    dest: "{{ dotfiles_home }}/.config/hypr/host.conf"
+    src: "{{ dotfiles_dir }}/hypr/hosts/{{ inventory_hostname }}.lua"
+    dest: "{{ dotfiles_home }}/.config/hypr/host.lua"
     state: link
     force: true
   when: hypr_host_config.stat.exists
+
+- name: Remove legacy Hyprland config symlinks
+  ansible.builtin.file:
+    path: "{{ dotfiles_home }}/.config/hypr/{{ item }}"
+    state: absent
+  loop:
+    - hyprland.conf
+    - host.conf
