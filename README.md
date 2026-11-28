@@ -8,7 +8,7 @@ Everything is specific to how I want to set things up, but the generic structure
 
 | OS                         | Console | WSL | Desktop |
 |----------------------------|---------|-----|---------|
-| Ubuntu LTS (22.04, 24.04)  | yes     | yes | —       |
+| Ubuntu LTS (22.04-26.04)   | yes     | yes | —       |
 | openSUSE Tumbleweed        | yes     | yes | yes     |
 | Oracle Linux (8, 9, 10)    | yes     | yes | —       |
 
@@ -183,7 +183,7 @@ The `dcont` command builds container images provisioned with dotfiles — useful
 
 ### Supported distros
 
-`ubuntu-24.04` (default), `ubuntu-22.04`, `tumbleweed`, `oracle-9`, `oracle-8`
+`ubuntu-26.04`, `ubuntu-24.04` (default), `ubuntu-22.04`, `tumbleweed`, `oracle-9`, `oracle-8`
 
 ### Setup
 

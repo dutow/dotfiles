@@ -3,7 +3,7 @@ This is my dotfiles repository for quickly configuring new installations.
 It uses ansible + dotbot to setup a new machine from scratch and then manage configuration, in a variety of setups.
 
 It supports the following linux distributions:
-* Ubuntu LTS versions (22.04, 24.04)
+* Ubuntu LTS versions (22.04, 24.04, 26.04)
 * openSUSE Tumbleweed
 * Oracle Linux (8, 9, 10)
 

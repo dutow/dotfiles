@@ -1,8 +1,8 @@
 ---
-dotfiles_dir: "{{ lookup('env', 'HOME') }}/.dotfiles"
-dotfiles_user: "{{ lookup('env', 'USER') | default(lookup('pipe', 'whoami'), true) }}"
-dotfiles_home: "{{ lookup('env', 'HOME') }}"
-ansible_python_interpreter: "{{ ansible_playbook_python }}"
+dotfiles_dir: "{{ ansible_facts.env.HOME }}/.dotfiles"
+dotfiles_user: "{{ ansible_facts.user_id }}"
+dotfiles_home: "{{ ansible_facts.env.HOME }}"
+ansible_python_interpreter: "{{ ansible_playbook_python if ansible_connection | default('ssh') == 'local' else 'auto_silent' }}"
 
 desktop_gpu: none
 

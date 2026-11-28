@@ -10,7 +10,7 @@ _dcont() {
   fi
 
   case $prev in
-    --distro)  COMPREPLY=($(compgen -W "ubuntu-24.04 ubuntu-22.04 tumbleweed oracle-9 oracle-8" -- "$cur")); return ;;
+    --distro)  COMPREPLY=($(compgen -W "ubuntu-26.04 ubuntu-24.04 ubuntu-22.04 tumbleweed oracle-9 oracle-8" -- "$cur")); return ;;
     --runtime) COMPREPLY=($(compgen -W "docker podman" -- "$cur")); return ;;
     --audit)   COMPREPLY=($(compgen -W "strict soft off" -- "$cur")); return ;;
     --mount)   compopt -o filenames 2>/dev/null; COMPREPLY=($(compgen -d -- "$cur")); return ;;

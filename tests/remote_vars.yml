@@ -1,0 +1,54 @@
+---
+# dotfiles_* vars must follow the target, not the controller
+- name: Local run keeps working
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  vars_files:
+    - ../inventory/group_vars/all.yml
+  tasks:
+    - name: Vars match local env
+      ansible.builtin.assert:
+        that:
+          - dotfiles_home == lookup('env', 'HOME')
+          - dotfiles_user == lookup('env', 'USER')
+          - dotfiles_dir == lookup('env', 'HOME') ~ '/.dotfiles'
+          - ansible_python_interpreter == ansible_playbook_python
+
+- name: Vars come from target facts
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  environment:
+    HOME: /tmp/remote-home
+  vars_files:
+    - ../inventory/group_vars/all.yml
+  tasks:
+    - name: Vars match target env
+      ansible.builtin.assert:
+        that:
+          - dotfiles_home == '/tmp/remote-home'
+          - dotfiles_dir == '/tmp/remote-home/.dotfiles'
+          - dotfiles_user == ansible_facts.user_id
+
+- name: Add a remote stub host
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Stub, never connected to
+      ansible.builtin.add_host:
+        name: remote-stub
+        ansible_host: 192.0.2.1
+        ansible_connection: ssh
+
+- name: Remote hosts get their own python
+  hosts: remote-stub
+  gather_facts: false
+  vars_files:
+    - ../inventory/group_vars/all.yml
+  tasks:
+    - name: Interpreter is not the controller's
+      ansible.builtin.assert:
+        that:
+          - ansible_python_interpreter == 'auto_silent'
