@@ -53,6 +53,11 @@ if [ -d "$HOME/.dcont-cache" ]; then
             fi
         done
     fi
+    mkdir -p "$cache/opencode" "$HOME/.cache"
+    if [ ! -L "$HOME/.cache/opencode" ]; then
+        rm -rf "$HOME/.cache/opencode"
+        ln -sfn "$cache/opencode" "$HOME/.cache/opencode"
+    fi
 fi
 
 # JVM tools (sdkmanager, gradle, maven, kotlinc, …) ignore HTTPS_PROXY

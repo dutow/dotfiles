@@ -273,7 +273,7 @@ A single mount is just `export DCONT_MOUNT=$PWD`.
 
 Networks listed in `~/.config/dcont/networks` (one per line, `#` comments) are joined by every `dcont run` on that machine, on top of `DCONT_NETWORK` and `--network`. Duplicates are dropped.
 
-AI tool configs (Claude, Codex, Antigravity, opencode) are persisted per-context under `$DOTFILES_AICONT_DIR` (defaults to `~/.aicont`). Each context directory is mounted in full at `~/.aicontext` inside the container; `~/.claude`, `~/.codex` and `~/.gemini` are symlinks into that mount, and opencode's XDG paths (`~/.config/opencode`, `~/.local/share/opencode`) point at `~/.aicontext/opencode/{config,share}`, so other LLM-related shared state (e.g. plugin repos) can live alongside them.
+AI tool configs (Claude, Codex, Antigravity, opencode) are persisted per-context under `$DOTFILES_AICONT_DIR` (defaults to `~/.aicont`). Each context directory is mounted in full at `~/.aicontext` inside the container; `~/.claude`, `~/.codex` and `~/.gemini` are symlinks into that mount, and opencode's XDG paths (`~/.config/opencode`, `~/.local/share/opencode`, `~/.local/state/opencode`) point at `~/.aicontext/opencode/{config,share,state}`, so other LLM-related shared state (e.g. plugin repos) can live alongside them.
 
 #### Per-context init script
 
@@ -286,7 +286,7 @@ container start, before the shell. Layout:
 ├── claude/        Claude config (mounted at ~/.claude)
 ├── codex/         Codex config (mounted at ~/.codex)
 ├── gemini/        Antigravity CLI config (mounted at ~/.gemini)
-├── opencode/      opencode config + share (mounted at ~/.config/opencode and ~/.local/share/opencode)
+├── opencode/      opencode {config,share,state} (mounted at ~/.config/opencode, ~/.local/{share,state}/opencode)
 ├── init.sh        Optional, executable — your install recipe
 └── persist/       Tool-managed install state (auto-created)
     └── gh/         GitHub CLI auth/config (mounted at ~/.config/gh)
@@ -328,7 +328,7 @@ Download/build caches live outside the context, per image tag, in
 `$DCONT_CACHE_DIR/<tag>` (default `~/.cache/dcont/<tag>`), mounted at
 `~/.dcont-cache`. The entrypoint points `CONAN_HOME`, `CCACHE_DIR`,
 `npm_config_cache`, `PIP_CACHE_DIR`, `UV_CACHE_DIR`,
-`PLAYWRIGHT_BROWSERS_PATH` and `~/.cargo/{registry,git}` there. Everything in
+`PLAYWRIGHT_BROWSERS_PATH`, `~/.cargo/{registry,git}` and `~/.cache/opencode` there. Everything in
 it is safe to delete: `dcont cache ls` / `dcont cache clear [--tag T]`.
 
 #### Android SDK/NDK in containers

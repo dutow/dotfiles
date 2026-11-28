@@ -212,16 +212,17 @@ cmd_build() {
     echo "==> Setting up .aicontext symlinks..."
     "$rt" exec --user "$host_uid" --env "HOME=/home/$host_user" "$build_container" bash -c "
         mkdir -p /home/$host_user/.aicontext/claude /home/$host_user/.aicontext/codex /home/$host_user/.aicontext/gemini /home/$host_user/.aicontext/gsd
-        mkdir -p /home/$host_user/.aicontext/opencode/config /home/$host_user/.aicontext/opencode/share
+        mkdir -p /home/$host_user/.aicontext/opencode/config /home/$host_user/.aicontext/opencode/share /home/$host_user/.aicontext/opencode/state
         mkdir -p /home/$host_user/.aicontext/persist/android/sdk
         mkdir -p /home/$host_user/.aicontext/persist/gh
-        mkdir -p /home/$host_user/.config /home/$host_user/.local/share /home/$host_user/Android
+        mkdir -p /home/$host_user/.config /home/$host_user/.local/share /home/$host_user/.local/state /home/$host_user/Android
         ln -sfn /home/$host_user/.aicontext/claude /home/$host_user/.claude
         ln -sfn /home/$host_user/.aicontext/codex /home/$host_user/.codex
         ln -sfn /home/$host_user/.aicontext/gemini /home/$host_user/.gemini
         ln -sfn /home/$host_user/.aicontext/gsd /home/$host_user/.gsd
         ln -sfn /home/$host_user/.aicontext/opencode/config /home/$host_user/.config/opencode
         ln -sfn /home/$host_user/.aicontext/opencode/share /home/$host_user/.local/share/opencode
+        ln -sfn /home/$host_user/.aicontext/opencode/state /home/$host_user/.local/state/opencode
         ln -sfn /home/$host_user/.aicontext/persist/android/sdk /home/$host_user/Android/Sdk
         ln -sfn /home/$host_user/.aicontext/persist/gh /home/$host_user/.config/gh
     "
@@ -357,7 +358,7 @@ cmd_run() {
     local aicont_dir="${DOTFILES_AICONT_DIR:-$HOME/.aicont}"
     local ctx_dir="$aicont_dir/$context"
     mkdir -p "$ctx_dir/claude" "$ctx_dir/codex" "$ctx_dir/gemini" "$ctx_dir/gsd" "$ctx_dir/persist"
-    mkdir -p "$ctx_dir/opencode/config" "$ctx_dir/opencode/share"
+    mkdir -p "$ctx_dir/opencode/config" "$ctx_dir/opencode/share" "$ctx_dir/opencode/state"
     # Pre-create the SDK dir so the in-image ~/Android/Sdk symlink resolves (a
     # dangling symlink would break `mkdir -p $ANDROID_HOME` in the bootstrap).
     mkdir -p "$ctx_dir/persist/android/sdk"
