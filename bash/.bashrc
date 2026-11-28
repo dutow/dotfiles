@@ -58,6 +58,10 @@ fi
 _blesh=~/.local/share/blesh/ble.sh
 if [[ -t 0 && -t 1 && $TERM != dumb && -r $_blesh ]]; then
   source "$_blesh" --noattach
+  # defaults use light backgrounds, unreadable on dark themes
+  ble-face auto_complete=fg=242
+  ble-face region_insert=fg=74
+  ble-face menu_filter_input=fg=214,bold
 fi
 unset _blesh
 
