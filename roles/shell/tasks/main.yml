@@ -2,16 +2,16 @@
 - name: Load distro-specific package names
   ansible.builtin.include_vars: "{{ dotfiles_distro }}.yml"
 
-- name: Install zsh
+- name: Install shell packages
   ansible.builtin.package:
     name: "{{ shell_packages }}"
     state: present
   become: true
 
-- name: Set zsh as default shell
+- name: Set bash as default shell
   ansible.builtin.user:
     name: "{{ dotfiles_user }}"
-    shell: /usr/bin/zsh
+    shell: /bin/bash
   become: true
 
 - name: Create systemd user directory
@@ -47,3 +47,19 @@
   ansible.builtin.shell: curl -sS https://starship.rs/install.sh | sh -s -- -y
   when: starship_check.rc != 0
   become: true
+
+- name: Check if ble.sh is installed
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.local/share/blesh/ble.sh"
+  register: blesh_check
+
+- name: Install ble.sh
+  ansible.builtin.shell: |
+    set -eo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly.tar.xz | tar xJf - -C "$tmp"
+    bash "$tmp"/ble-*/ble.sh --install "{{ ansible_facts.env.HOME }}/.local/share"
+  args:
+    executable: /bin/bash
+  when: not blesh_check.stat.exists

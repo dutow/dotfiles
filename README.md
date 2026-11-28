@@ -79,7 +79,7 @@ Roles are applied in order from `site.yml`. The `detect` role always runs first.
 |-----------------|----------------|----------------------------------|--------------------------------------------------|
 | `detect`        | always         | —                                | Auto-detect distro, environment, and sets         |
 | `base`          | base           | —                                | Core packages (curl, git, wget, ssh, jq)          |
-| `shell`         | shell          | —                                | zsh + starship prompt                             |
+| `shell`         | shell          | —                                | bash + ble.sh + starship prompt                   |
 | `neovim`        | neovim         | —                                | Neovim + tree-sitter CLI (PPA on Ubuntu, upstream tarball on Oracle) |
 | `git-tools`     | git-tools      | —                                | git, tig, delta, gh                               |
 | `console-tools` | console-tools  | —                                | mc, ripgrep, fd, tmux, glances, go-task, wezterm mux server (nightly) |
@@ -124,7 +124,7 @@ KVM side: modular libvirt daemons (`virtqemud` & friends, socket activated),
 local user is added to the `libvirt` and `kvm` groups - re-login required after
 first install.
 
-`VAGRANT_DEFAULT_PROVIDER=libvirt` is exported from `.zshrc`, so `vagrant up`
+`VAGRANT_DEFAULT_PROVIDER=libvirt` is exported from `.bashrc`, so `vagrant up`
 picks libvirt without a `--provider` flag.
 
 ### GPU drivers
@@ -150,8 +150,8 @@ The `links` role runs Dotbot with two config files:
 |---------------------|--------------------|
 | `~/.gitconfig`      | `gitconfig`        |
 | `~/.config/nvim`    | `nvim/`            |
-| `~/.zshrc`          | `zsh/.zshrc`       |
-| `~/.zsh_plugins.txt`| `zsh/.zsh_plugins.txt` |
+| `~/.bashrc`         | `bash/.bashrc`     |
+| `~/.bash_profile`   | `bash/.bash_profile` |
 | `~/.mc`             | `mc/`              |
 
 **`links/desktop.conf.yaml`** (desktop/wsl only):
@@ -165,7 +165,7 @@ The `links` role runs Dotbot with two config files:
 
 ## Managed configurations
 
-- **zsh** — antidote plugin manager, zsh-autosuggestions, zsh-syntax-highlighting, zsh-completions, starship prompt, mise activation
+- **bash** — [ble.sh](https://github.com/akinomyoga/ble.sh) (syntax highlighting, autosuggestions, shared history), bash-completion, `.env` autoload on `cd` (asks first, remembers yes/no per dir), starship prompt, mise activation. ble.sh only loads on a real terminal, so agents get plain bash
 - **mise** — universal version manager for Ruby, Node.js, Python, Rust (replaces rvm, system nodejs/npm, pip, rustup)
 - **Neovim** — Packer plugins, Treesitter, LSP (clangd), Telescope, nvim-tree, gitsigns, Solarized theme
 - **Git** — delta pager, zdiff3 merge style
@@ -204,7 +204,7 @@ dcont build
 # Build a specific distro with specific sets
 dcont build --distro tumbleweed --sets cpp-dev,ai-tools
 
-# Run (ephemeral container with zsh)
+# Run (ephemeral container with bash)
 dcont run --mount /path/to/project
 
 # Run with a named AI config context (persistent OAuth sessions)
@@ -241,11 +241,11 @@ unprivileged uid on the host, nothing like mounting the host docker socket.
   but inner images don't trust the mitmproxy CA, so HTTPS inside them (e.g.
   `RUN zypper in ...` in a build) fails. Use `--audit=off` for that.
 
-Zsh tab completion is provided for all subcommands and their flags.
+Bash tab completion is provided for all subcommands and their flags.
 
 #### Project pinning via env vars
 
-`dcont run` reads its defaults from environment variables, so per-project settings can live in a `.env` file that zsh autoloads when you `cd` into the project:
+`dcont run` reads its defaults from environment variables, so per-project settings can live in a `.env` file that the shell autoloads when you `cd` into the project:
 
 | Variable        | Equivalent flag | Notes                                                                 |
 | --------------- | --------------- | --------------------------------------------------------------------- |
@@ -262,12 +262,11 @@ Zsh tab completion is provided for all subcommands and their flags.
 
 CLI flags override scalar env vars; for `--mount` / `--network`, command-line values are appended to whatever the env vars provide.
 
-For multiple mounts/networks, the cleanest zsh idiom is a tied array:
+For multiple mounts/networks, join them with newlines:
 
-```zsh
-typeset -T DCONT_MOUNT dcont_mount $'\n'
-dcont_mount=("$PWD" /data:/data)
-export DCONT_MOUNT DCONT_CONTEXT=my-project DCONT_NETWORK=myproject_default
+```bash
+export DCONT_MOUNT=$(printf '%s\n' "$PWD" /data:/data)
+export DCONT_CONTEXT=my-project DCONT_NETWORK=myproject_default
 ```
 
 A single mount is just `export DCONT_MOUNT=$PWD`.
@@ -420,7 +419,6 @@ The optional malicious-URL blocklist is loaded from
 ## Git submodules
 
 - `dotbot/` — [Dotbot](https://github.com/anishathalye/dotbot) symlink manager
-- `zsh/antidote/` — [Antidote](https://github.com/mattmc3/antidote) zsh plugin manager
 
 ## Running specific roles
 

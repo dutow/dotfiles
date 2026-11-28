@@ -122,6 +122,6 @@ if [ -x "$HOME/.aicontext/init.sh" ]; then
 fi
 
 if [ $# -eq 0 ]; then
-    exec /bin/zsh
+    exec /bin/bash
 fi
 exec "$@"

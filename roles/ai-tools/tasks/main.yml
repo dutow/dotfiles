@@ -27,7 +27,7 @@
   register: agy_check
 
 - name: Install Antigravity CLI
-  ansible.builtin.shell: curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --skip-path
+  ansible.builtin.shell: curl -fsSL https://antigravity.google/cli/install.sh | bash
   when: not agy_check.stat.exists
 
 - name: Check if opencode is installed

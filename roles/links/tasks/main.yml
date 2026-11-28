@@ -10,11 +10,6 @@
   when: dotfiles_env in ['desktop', 'wsl']
   changed_when: true
 
-- name: Pre-load antidote zsh plugins
-  ansible.builtin.command:
-    cmd: zsh -c 'source {{ dotfiles_dir }}/zsh/antidote/antidote.zsh && antidote load {{ dotfiles_dir }}/zsh/.zsh_plugins.txt'
-  changed_when: true
-
 - name: Ensure packer.nvim is installed
   ansible.builtin.git:
     repo: https://github.com/wbthomason/packer.nvim

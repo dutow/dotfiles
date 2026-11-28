@@ -1,3 +1,6 @@
 ---
 shell_packages:
-  - zsh
+  - bash
+  - bash-completion
+  - tar
+  - xz-utils

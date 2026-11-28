@@ -247,7 +247,7 @@ cmd_build() {
         --change "ENV LANG=en_US.UTF-8" \
         --change "ENV DEBUGINFOD_URLS=https://debuginfod.opensuse.org/" \
         --change 'ENTRYPOINT ["/usr/local/sbin/dcont-entrypoint"]' \
-        --change 'CMD ["/bin/zsh"]' \
+        --change 'CMD ["/bin/bash"]' \
         "$build_container" "$image_name"
 
     echo
@@ -260,7 +260,7 @@ cmd_run() {
     local mounts=()
     local networks=()
     local context="${DCONT_CONTEXT:-default}"
-    local shell="${DCONT_SHELL:-/bin/zsh}"
+    local shell="${DCONT_SHELL:-/bin/bash}"
     local runtime="${DCONT_RUNTIME:-}"
     local gpu=false
     case "${DCONT_GPU:-}" in
@@ -278,10 +278,8 @@ cmd_run() {
     local extra_cmd=()
 
     # Pre-populate mounts/networks from env (newline-separated for multiple,
-    # plain string for a single value). Pairs nicely with zsh tied arrays:
-    #   typeset -T DCONT_MOUNT dcont_mount $'\n'
-    #   dcont_mount=(/path/a /path/b:/inside)
-    #   export DCONT_MOUNT
+    # plain string for a single value), e.g.:
+    #   export DCONT_MOUNT=$(printf '%s\n' /path/a /path/b:/inside)
     if [ -n "${DCONT_MOUNT:-}" ]; then
         while IFS= read -r line; do
             [ -n "$line" ] && mounts+=("$line")
@@ -665,7 +663,7 @@ Run options:
   --network <name>         Container network to join (repeatable). Use a compose
                            network name or 'host' for host networking
   --context <name>         AI config context name (default: default)
-  --shell <shell>          Override shell (default: /bin/zsh)
+  --shell <shell>          Override shell (default: /bin/bash)
   --gpu                    Enable GPU passthrough (AMD/Radeon DRI + KFD)
   --systempaths-unconfined Drop the masked/read-only /proc paths (docker only),
                            needed for the openai codex sandbox to work inside
@@ -675,7 +673,7 @@ Run options:
   --audit <mode>           strict|soft|off (default: off, env: DCONT_AUDIT)
   --runtime <podman|docker> Override runtime detection
 
-Run env vars (project pinning, e.g. via .env autoloaded by zsh):
+Run env vars (project pinning, e.g. via .env autoloaded by the shell):
   DCONT_TAG       default --tag
   DCONT_CONTEXT   default --context
   DCONT_SHELL     default --shell

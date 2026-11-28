@@ -12,8 +12,8 @@
 - link:
     ~/.gitconfig: gitconfig
     ~/.config/nvim: nvim
-    ~/.zshrc: zsh/.zshrc
-    ~/.zsh_plugins.txt: zsh/.zsh_plugins.txt
+    ~/.bashrc: bash/.bashrc
+    ~/.bash_profile: bash/.bash_profile
     ~/.mc: mc
     ~/.local/bin/dcont: dcont
     ~/.claude/CLAUDE.md: claude/CLAUDE.md
