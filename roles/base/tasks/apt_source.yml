@@ -1,0 +1,39 @@
+---
+# deb822 apt source without deb822_repository (missing in Ubuntu 22.04 ansible).
+# Vars: apt_source_name, apt_source_uri, apt_source_key_url, apt_source_key_ext (asc|gpg),
+# apt_source_suites, apt_source_components, apt_source_arch (optional)
+- name: "Add {{ apt_source_name }} signing key"
+  ansible.builtin.get_url:
+    url: "{{ apt_source_key_url }}"
+    dest: "/usr/share/keyrings/{{ apt_source_name }}.{{ apt_source_key_ext }}"
+    mode: '0644'
+  become: true
+
+- name: "Remove legacy {{ apt_source_name }} list file"
+  ansible.builtin.file:
+    path: "/etc/apt/sources.list.d/{{ apt_source_name }}.list"
+    state: absent
+  become: true
+  register: apt_source_legacy
+
+- name: "Add {{ apt_source_name }} apt source"
+  ansible.builtin.copy:
+    dest: "/etc/apt/sources.list.d/{{ apt_source_name }}.sources"
+    mode: '0644'
+    content: |
+      Types: deb
+      URIs: {{ apt_source_uri }}
+      Suites: {{ apt_source_suites }}
+      Components: {{ apt_source_components }}
+      {% if apt_source_arch is defined %}
+      Architectures: {{ apt_source_arch }}
+      {% endif %}
+      Signed-By: /usr/share/keyrings/{{ apt_source_name }}.{{ apt_source_key_ext }}
+  become: true
+  register: apt_source_file
+
+- name: "Update apt cache for {{ apt_source_name }}"
+  ansible.builtin.apt:
+    update_cache: true
+  become: true
+  when: apt_source_file is changed or apt_source_legacy is changed

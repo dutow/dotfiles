@@ -14,7 +14,7 @@ desktop_packages:
   - google-noto-sans-cjk-fonts
   - liberation-fonts
   - dejavu-fonts
-  - ffmpeg-7
+  - ffmpeg
   - libavcodec-full
   - gstreamer-plugins-good
   - gstreamer-plugins-bad

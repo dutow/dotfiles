@@ -2,19 +2,18 @@
 - name: Load distro-specific package names
   ansible.builtin.include_vars: "{{ dotfiles_distro }}.yml"
 
-- name: Add Mozilla PPA signing key (Ubuntu)
-  ansible.builtin.apt_key:
-    url: https://packages.mozilla.org/apt/repo-signing-key.gpg
-    state: present
-  become: true
-  when: dotfiles_distro == 'ubuntu'
-
-- name: Add Mozilla apt repository (Ubuntu)
-  ansible.builtin.apt_repository:
-    repo: "deb [arch=amd64] https://packages.mozilla.org/apt mozilla main"
-    state: present
-    filename: mozilla
-  become: true
+- name: Add Mozilla apt source (Ubuntu)
+  ansible.builtin.include_role:
+    name: base
+    tasks_from: apt_source
+  vars:
+    apt_source_name: mozilla
+    apt_source_uri: https://packages.mozilla.org/apt
+    apt_source_key_url: "https://packages.mozilla.org/apt/repo-signing-key.gpg"
+    apt_source_key_ext: asc
+    apt_source_suites: "mozilla"
+    apt_source_components: "main"
+    apt_source_arch: amd64
   when: dotfiles_distro == 'ubuntu'
 
 - name: Prefer Mozilla PPA over Ubuntu snap package (Ubuntu)

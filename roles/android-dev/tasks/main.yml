@@ -92,10 +92,10 @@
       -cacerts
   become: true
   register: android_ca_import
-  changed_when: "'already exists' not in android_ca_import.stderr"
+  changed_when: "'already exists' not in android_ca_import.stdout"
   failed_when:
     - android_ca_import.rc != 0
-    - "'already exists' not in android_ca_import.stderr"
+    - "'already exists' not in android_ca_import.stdout"
   when: android_ca_staged.stat.exists
 
 - name: Check whether kotlin-language-server is installed

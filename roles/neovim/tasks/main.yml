@@ -2,20 +2,17 @@
 - name: Load distro-specific package names
   ansible.builtin.include_vars: "{{ dotfiles_distro }}.yml"
 
-- name: Add neovim PPA signing key (Ubuntu)
-  ansible.builtin.get_url:
-    url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x9DBB0BE9366964F134855E2255F96FCF8231B6DD"
-    dest: /usr/share/keyrings/neovim-ppa.asc
-    mode: '0644'
-  become: true
-  when: dotfiles_distro == 'ubuntu'
-
-- name: Add neovim PPA repository (Ubuntu)
-  ansible.builtin.apt_repository:
-    repo: "deb [signed-by=/usr/share/keyrings/neovim-ppa.asc] https://ppa.launchpadcontent.net/neovim-ppa/unstable/ubuntu {{ ansible_distribution_release | lower }} main"
-    state: present
-    filename: neovim-ppa
-  become: true
+- name: Add neovim PPA apt source (Ubuntu)
+  ansible.builtin.include_role:
+    name: base
+    tasks_from: apt_source
+  vars:
+    apt_source_name: neovim-ppa
+    apt_source_uri: https://ppa.launchpadcontent.net/neovim-ppa/unstable/ubuntu
+    apt_source_key_url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x9DBB0BE9366964F134855E2255F96FCF8231B6DD"
+    apt_source_key_ext: asc
+    apt_source_suites: "{{ ansible_distribution_release | lower }}"
+    apt_source_components: "main"
   when: dotfiles_distro == 'ubuntu'
 
 - name: Install neovim packages

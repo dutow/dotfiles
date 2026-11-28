@@ -2,20 +2,18 @@
 - name: Load distro-specific package names
   ansible.builtin.include_vars: "{{ dotfiles_distro }}.yml"
 
-- name: Add GitHub CLI signing key (Ubuntu)
-  ansible.builtin.apt_key:
-    url: https://cli.github.com/packages/githubcli-archive-keyring.gpg
-    keyring: /usr/share/keyrings/githubcli-archive-keyring.gpg
-    state: present
-  become: true
-  when: dotfiles_distro == 'ubuntu'
-
-- name: Add GitHub CLI apt repository (Ubuntu)
-  ansible.builtin.apt_repository:
-    repo: "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main"
-    state: present
-    filename: github-cli
-  become: true
+- name: Add GitHub CLI apt source (Ubuntu)
+  ansible.builtin.include_role:
+    name: base
+    tasks_from: apt_source
+  vars:
+    apt_source_name: github-cli
+    apt_source_uri: https://cli.github.com/packages
+    apt_source_key_url: "https://cli.github.com/packages/githubcli-archive-keyring.gpg"
+    apt_source_key_ext: gpg
+    apt_source_suites: "stable"
+    apt_source_components: "main"
+    apt_source_arch: amd64
   when: dotfiles_distro == 'ubuntu'
 
 - name: Add GitHub CLI dnf repository (Oracle)
