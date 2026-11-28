@@ -64,9 +64,10 @@ These are included automatically for `wsl` and `desktop` environments, but can b
 | `ruby-dev`   | Ruby via mise, build dependencies                        |
 | `node-dev`   | Node.js (LTS) via mise                                   |
 | `python-dev` | Python & uv via mise, python3-dev headers                |
+| `lean-dev`   | Lean 4 via elan (stable toolchain, lake)                 |
 | `selenium`   | Firefox for headless browser automation                       |
 | `android-dev`| JDK 21, Android SDK/NDK bootstrap helper, kotlin-language-server |
-| `ai-tools`   | Claude Code, OpenAI Codex, opencode (requires node-dev for Codex) |
+| `ai-tools`   | Claude Code, OpenAI Codex, Antigravity CLI (`agy`), opencode (requires node-dev for Codex) |
 | `kubernetes` | Docker, minikube, kubectl, helm, k3d                      |
 | `development-tools` | cosmian-kms (KMIP server + `ckms` CLI) for integration testing |
 
@@ -88,9 +89,10 @@ Roles are applied in order from `site.yml`. The `detect` role always runs first.
 | `ruby-dev`      | ruby-dev       | `'ruby-dev' in dotfiles_sets`    | Ruby via mise + build dependencies                |
 | `node-dev`      | node-dev       | `'node-dev' in dotfiles_sets`    | Node.js (LTS) via mise                            |
 | `python-dev`    | python-dev     | `'python-dev' in dotfiles_sets`  | Python & uv via mise + dev headers                |
+| `lean-dev`      | lean-dev       | `'lean-dev' in dotfiles_sets`    | Lean 4 via elan (`~/.elan`)                          |
 | `selenium`       | selenium       | `'selenium' in dotfiles_sets`    | Firefox for headless browser automation              |
 | `android-dev`   | android-dev    | `'android-dev' in dotfiles_sets` | JDK + Android SDK/NDK bootstrap (lives in aicontext persist) |
-| `ai-tools`      | ai-tools       | `'ai-tools' in dotfiles_sets`    | AI development tools (Claude Code, Codex, opencode) |
+| `ai-tools`      | ai-tools       | `'ai-tools' in dotfiles_sets`    | AI development tools (Claude Code, Codex, Antigravity, opencode) |
 | `kubernetes`    | kubernetes     | `'kubernetes' in dotfiles_sets`  | Docker, minikube, kubectl, helm, k3d                 |
 | `development-tools` | development-tools | `'development-tools' in dotfiles_sets` | Generic dev binaries — cosmian-kms server + `ckms` CLI |
 | `desktop`       | desktop        | env is `desktop` or `wsl`        | Ghostty, WezTerm, Mesa, Wayland libs, NVIDIA/AMD drivers (opt.) |
@@ -272,7 +274,7 @@ A single mount is just `export DCONT_MOUNT=$PWD`.
 
 Networks listed in `~/.config/dcont/networks` (one per line, `#` comments) are joined by every `dcont run` on that machine, on top of `DCONT_NETWORK` and `--network`. Duplicates are dropped.
 
-AI tool configs (Claude, Codex, opencode) are persisted per-context under `$DOTFILES_AICONT_DIR` (defaults to `~/.aicont`). Each context directory is mounted in full at `~/.aicontext` inside the container; `~/.claude` and `~/.codex` are symlinks into that mount, and opencode's XDG paths (`~/.config/opencode`, `~/.local/share/opencode`) point at `~/.aicontext/opencode/{config,share}`, so other LLM-related shared state (e.g. plugin repos) can live alongside them.
+AI tool configs (Claude, Codex, Antigravity, opencode) are persisted per-context under `$DOTFILES_AICONT_DIR` (defaults to `~/.aicont`). Each context directory is mounted in full at `~/.aicontext` inside the container; `~/.claude`, `~/.codex` and `~/.gemini` are symlinks into that mount, and opencode's XDG paths (`~/.config/opencode`, `~/.local/share/opencode`) point at `~/.aicontext/opencode/{config,share}`, so other LLM-related shared state (e.g. plugin repos) can live alongside them.
 
 #### Per-context init script
 
@@ -284,6 +286,7 @@ container start, before the shell. Layout:
 ~/.aicont/<ctx>/
 ├── claude/        Claude config (mounted at ~/.claude)
 ├── codex/         Codex config (mounted at ~/.codex)
+├── gemini/        Antigravity CLI config (mounted at ~/.gemini)
 ├── opencode/      opencode config + share (mounted at ~/.config/opencode and ~/.local/share/opencode)
 ├── init.sh        Optional, executable — your install recipe
 └── persist/       Tool-managed install state (auto-created)

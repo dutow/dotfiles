@@ -32,6 +32,7 @@
       - ruby-dev
       - node-dev
       - python-dev
+      - lean-dev
       - selenium
       - android-dev
       - ai-tools

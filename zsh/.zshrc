@@ -1,6 +1,7 @@
 # PATH
 typeset -U path
 path=(~/.local/bin $path)
+[[ -d ~/.elan/bin ]] && path=(~/.elan/bin $path)
 
 # Environment
 export EDITOR=nvim
@@ -69,6 +70,7 @@ path=("$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/platform-tools" $p
 if [[ -f /.dockerenv || -f /run/.containerenv ]]; then
   alias yclaude='claude --dangerously-skip-permissions'
   alias ycodex='codex --dangerously-bypass-approvals-and-sandbox'
+  alias yagy='agy --dangerously-skip-permissions'
 
   # Keep mutable Android state (gradle cache, adb keys, AVDs) in the per-context
   # persist dir so it stays isolated and survives rebuilds. These paths don't

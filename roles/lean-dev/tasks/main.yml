@@ -1,0 +1,23 @@
+---
+- name: Check if elan is installed
+  ansible.builtin.stat:
+    path: "{{ dotfiles_home }}/.elan/bin/elan"
+  register: elan_check
+
+- name: Install elan (Lean toolchain manager)
+  ansible.builtin.shell: >
+    curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh
+    | sh -s -- -y --no-modify-path --default-toolchain stable
+  when: not elan_check.stat.exists
+
+- name: Update elan
+  ansible.builtin.command: "{{ dotfiles_home }}/.elan/bin/elan self update"
+  register: elan_self_update
+  changed_when: "'updated' in elan_self_update.stdout + elan_self_update.stderr"
+  when: elan_check.stat.exists
+
+- name: Update stable Lean toolchain
+  ansible.builtin.command: "{{ dotfiles_home }}/.elan/bin/elan toolchain install stable"
+  register: elan_toolchain
+  changed_when: "'installed' in elan_toolchain.stdout + elan_toolchain.stderr"
+  when: elan_check.stat.exists

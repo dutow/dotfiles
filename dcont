@@ -91,7 +91,7 @@ declare -A DISTRO_BOOTSTRAP=(
     [oracle-8]="dnf install -y python3 python3-pip ansible-core git sudo hostname glibc-langpack-en"
 )
 
-ALL_SETS="cpp-dev,rust-dev,ruby-dev,node-dev,python-dev,selenium,android-dev,ai-tools,development-tools"
+ALL_SETS="cpp-dev,rust-dev,ruby-dev,node-dev,python-dev,lean-dev,selenium,android-dev,ai-tools,development-tools"
 DEFAULT_DISTRO="tumbleweed"
 IMAGE_PREFIX="dotfiles"
 
@@ -209,13 +209,14 @@ cmd_build() {
 
     echo "==> Setting up .aicontext symlinks..."
     "$rt" exec --user "$host_uid" --env "HOME=/home/$host_user" "$build_container" bash -c "
-        mkdir -p /home/$host_user/.aicontext/claude /home/$host_user/.aicontext/codex /home/$host_user/.aicontext/gsd
+        mkdir -p /home/$host_user/.aicontext/claude /home/$host_user/.aicontext/codex /home/$host_user/.aicontext/gemini /home/$host_user/.aicontext/gsd
         mkdir -p /home/$host_user/.aicontext/opencode/config /home/$host_user/.aicontext/opencode/share
         mkdir -p /home/$host_user/.aicontext/persist/android/sdk
         mkdir -p /home/$host_user/.aicontext/persist/gh
         mkdir -p /home/$host_user/.config /home/$host_user/.local/share /home/$host_user/Android
         ln -sfn /home/$host_user/.aicontext/claude /home/$host_user/.claude
         ln -sfn /home/$host_user/.aicontext/codex /home/$host_user/.codex
+        ln -sfn /home/$host_user/.aicontext/gemini /home/$host_user/.gemini
         ln -sfn /home/$host_user/.aicontext/gsd /home/$host_user/.gsd
         ln -sfn /home/$host_user/.aicontext/opencode/config /home/$host_user/.config/opencode
         ln -sfn /home/$host_user/.aicontext/opencode/share /home/$host_user/.local/share/opencode
@@ -355,7 +356,7 @@ cmd_run() {
 
     local aicont_dir="${DOTFILES_AICONT_DIR:-$HOME/.aicont}"
     local ctx_dir="$aicont_dir/$context"
-    mkdir -p "$ctx_dir/claude" "$ctx_dir/codex" "$ctx_dir/gsd" "$ctx_dir/persist"
+    mkdir -p "$ctx_dir/claude" "$ctx_dir/codex" "$ctx_dir/gemini" "$ctx_dir/gsd" "$ctx_dir/persist"
     mkdir -p "$ctx_dir/opencode/config" "$ctx_dir/opencode/share"
     # Pre-create the SDK dir so the in-image ~/Android/Sdk symlink resolves (a
     # dangling symlink would break `mkdir -p $ANDROID_HOME` in the bootstrap).
@@ -367,11 +368,11 @@ cmd_run() {
     mkdir -p "$ctx_dir/persist/ssh"
     chmod 700 "$ctx_dir/persist/ssh"
 
-    # Sync system-level CLAUDE.md into the context as claude and codex instructions
+    # Sync system-level CLAUDE.md into the context as agent instructions
     local src_claude_md="$HOME/.claude/CLAUDE.md"
     local dst_md
     if [ -f "$src_claude_md" ]; then
-        for dst_md in "$ctx_dir/claude/CLAUDE.md" "$ctx_dir/codex/AGENTS.md"; do
+        for dst_md in "$ctx_dir/claude/CLAUDE.md" "$ctx_dir/codex/AGENTS.md" "$ctx_dir/gemini/AGENTS.md"; do
             if [ ! -f "$dst_md" ] || ! cmp -s "$src_claude_md" "$dst_md"; then
                 cp "$src_claude_md" "$dst_md"
             fi
