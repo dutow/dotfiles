@@ -162,3 +162,6 @@ unset _in_container
 command -v starship &>/dev/null && eval "$(starship init bash)"
 
 [[ ${BLE_VERSION-} ]] && ble-attach
+
+# opencode
+export PATH=/home/dutow/.opencode/bin:$PATH
