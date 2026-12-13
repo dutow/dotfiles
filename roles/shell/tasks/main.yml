@@ -44,9 +44,18 @@
   failed_when: false
 
 - name: Install starship
-  ansible.builtin.shell: curl -sS https://starship.rs/install.sh | sh -s -- -y
+  ansible.builtin.shell: |
+    set -eo pipefail
+    script=$(curl -fsSL --retry 5 --retry-all-errors https://starship.rs/install.sh)
+    sh -c "$script" -- -y
+  args:
+    executable: /bin/bash
   when: starship_check.rc != 0
   become: true
+  register: starship_install
+  retries: 3
+  delay: 10
+  until: starship_install.rc == 0
 
 - name: Check if ble.sh is installed
   ansible.builtin.stat:

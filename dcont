@@ -196,8 +196,13 @@ cmd_build() {
 
     echo "==> Creating user $host_user..."
     "$rt" exec "$build_container" bash -c "
-        groupadd -g $host_gid $host_user 2>/dev/null || true
-        useradd -m -u $host_uid -g $host_gid -s /bin/bash $host_user 2>/dev/null || true
+        set -e
+        old_user=\$(getent passwd $host_uid | cut -d: -f1)
+        if [ -n \"\$old_user\" ] && [ \"\$old_user\" != $host_user ]; then userdel -r \"\$old_user\" 2>/dev/null || userdel \"\$old_user\"; fi
+        old_group=\$(getent group $host_gid | cut -d: -f1)
+        if [ -n \"\$old_group\" ] && [ \"\$old_group\" != $host_user ]; then groupdel \"\$old_group\"; fi
+        getent group $host_user >/dev/null || groupadd -g $host_gid $host_user
+        id -u $host_user >/dev/null 2>&1 || useradd -m -u $host_uid -g $host_gid -s /bin/bash $host_user
         echo '$host_user ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/$host_user
         chmod 0440 /etc/sudoers.d/$host_user
     "

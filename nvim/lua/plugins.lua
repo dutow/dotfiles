@@ -1,3 +1,6 @@
+-- packer is unmaintained, tbl_islist was removed in nvim 0.13
+vim.tbl_islist = vim.tbl_islist or vim.islist
+
 local ensure_packer = function()
   local fn = vim.fn
   local install_path = fn.stdpath('data')..'/site/pack/packer/start/packer.nvim'

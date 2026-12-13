@@ -9,7 +9,7 @@
   vars:
     apt_source_name: ubuntu-toolchain-r
     apt_source_uri: https://ppa.launchpadcontent.net/ubuntu-toolchain-r/test/ubuntu
-    apt_source_key_url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x60C317803A41BA51845E371A1E9377A2BA9EF27F"
+    apt_source_key_url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xC8EC952E2A0E1FBDC5090F6A2C277A0A352154E5"
     apt_source_key_ext: asc
     apt_source_suites: "{{ ansible_distribution_release | lower }}"
     apt_source_components: "main"

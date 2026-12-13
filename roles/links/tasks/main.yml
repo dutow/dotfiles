@@ -20,6 +20,7 @@
   ansible.builtin.command:
     cmd: nvim --headless -c 'autocmd User PackerComplete quitall' -c 'PackerSync'
   changed_when: true
+  timeout: 1800
 
 - name: Compile treesitter parsers
   ansible.builtin.command:
